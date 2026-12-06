@@ -4,23 +4,37 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>기계·생산 현장 단위 변환기</title>
+<script>
+  const savedTheme = localStorage.getItem("theme");
+  const initialTheme = savedTheme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = initialTheme;
+</script>
 <style>
-  body { font-family: 'Malgun Gothic', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; display: flex; justify-content: center; }
-  .box { background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 100%; max-width: 520px; }
-  h2 { margin: 0 0 20px; text-align: center; color: #1e293b; font-size: 20px; }
-  label { display: block; font-size: 13px; color: #64748b; margin-bottom: 5px; font-weight: bold; }
-  select, input { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; margin-bottom: 15px; }
+  :root { color-scheme: light; --page-bg: #f0f2f5; --surface: #fff; --text: #1e293b; --muted: #64748b; --border: #cbd5e1; --control-bg: #fff; --swap-bg: #e2e8f0; --swap-hover: #cbd5e1; --result-bg: #eff6ff; --result-text: #1d4ed8; --shadow: rgba(0,0,0,0.1); }
+  :root[data-theme="dark"] { color-scheme: dark; --page-bg: #0f172a; --surface: #1e293b; --text: #f1f5f9; --muted: #cbd5e1; --border: #475569; --control-bg: #0f172a; --swap-bg: #334155; --swap-hover: #475569; --result-bg: #172554; --result-text: #bfdbfe; --shadow: rgba(0,0,0,0.35); }
+  body { font-family: 'Malgun Gothic', sans-serif; background: var(--page-bg); color: var(--text); margin: 0; padding: 20px; display: flex; justify-content: center; transition: background-color 0.2s, color 0.2s; }
+  .box { background: var(--surface); padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px var(--shadow); width: 100%; max-width: 520px; }
+  .box-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  h2 { flex: 1; margin: 0; text-align: center; color: var(--text); font-size: 20px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; font-weight: bold; }
+  select, input { width: 100%; padding: 12px; font-size: 16px; border: 1px solid var(--border); border-radius: 8px; box-sizing: border-box; margin-bottom: 15px; background: var(--control-bg); color: var(--text); }
   select:focus, input:focus { outline: none; border-color: #2563eb; }
   .row { display: flex; gap: 10px; align-items: center; }
   .col { flex: 1; }
-  .swap { background: #e2e8f0; border: none; border-radius: 8px; padding: 12px; cursor: pointer; font-size: 18px; margin-top: 8px; }
-  .swap:hover { background: #cbd5e1; }
-  .res { background: #eff6ff; font-weight: bold; color: #1d4ed8; }
+  .swap { background: var(--swap-bg); color: var(--text); border: none; border-radius: 8px; padding: 12px; cursor: pointer; font-size: 18px; margin-top: 8px; }
+  .swap:hover { background: var(--swap-hover); }
+  .res { background: var(--result-bg); font-weight: bold; color: var(--result-text); }
+  .theme-toggle { flex: none; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--control-bg); color: var(--text); cursor: pointer; font-size: 13px; }
+  .theme-toggle:focus-visible, .swap:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+  @media (max-width: 420px) { .box { padding: 18px; } .box-header { gap: 6px; } h2 { font-size: 17px; } .theme-toggle { padding: 8px; } }
 </style>
 </head>
 <body>
 <div class="box">
-  <h2>⚙️ 현장용 공학 단위 변환기</h2>
+  <div class="box-header">
+    <h2>⚙️ 현장용 공학 단위 변환기</h2>
+    <button id="themeToggle" class="theme-toggle" type="button" aria-label="다크 모드로 전환"></button>
+  </div>
   <label>변환 항목 선택</label>
   <select id="cat" onchange="changeCat()"></select>
   <div class="row">
@@ -64,6 +78,21 @@ const data = {
 
 const catEl = document.getElementById("cat"), u1El = document.getElementById("u1"), u2El = document.getElementById("u2");
 const inEl = document.getElementById("inVal"), outEl = document.getElementById("outVal");
+const themeToggle = document.getElementById("themeToggle");
+
+function updateThemeToggle() {
+  const isDark = document.documentElement.dataset.theme === "dark";
+  themeToggle.textContent = isDark ? "☀️ 화이트" : "🌙 다크";
+  themeToggle.setAttribute("aria-label", isDark ? "화이트 모드로 전환" : "다크 모드로 전환");
+}
+
+themeToggle.addEventListener("click", () => {
+  const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = nextTheme;
+  localStorage.setItem("theme", nextTheme);
+  updateThemeToggle();
+});
+updateThemeToggle();
 
 Object.keys(data).forEach(k => catEl.add(new Option(k, k)));
 
