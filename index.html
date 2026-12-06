@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>기계·생산 현장 단위 변환기</title>
+<style>
+  body { font-family: 'Malgun Gothic', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; display: flex; justify-content: center; }
+  .box { background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 100%; max-width: 520px; }
+  h2 { margin: 0 0 20px; text-align: center; color: #1e293b; font-size: 20px; }
+  label { display: block; font-size: 13px; color: #64748b; margin-bottom: 5px; font-weight: bold; }
+  select, input { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; margin-bottom: 15px; }
+  select:focus, input:focus { outline: none; border-color: #2563eb; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .col { flex: 1; }
+  .swap { background: #e2e8f0; border: none; border-radius: 8px; padding: 12px; cursor: pointer; font-size: 18px; margin-top: 8px; }
+  .swap:hover { background: #cbd5e1; }
+  .res { background: #eff6ff; font-weight: bold; color: #1d4ed8; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h2>⚙️ 현장용 공학 단위 변환기</h2>
+  <label>변환 항목 선택</label>
+  <select id="cat" onchange="changeCat()"></select>
+  <div class="row">
+    <div class="col">
+      <label>입력 값</label>
+      <input type="number" id="inVal" value="1" oninput="calc()">
+      <select id="u1" onchange="calc()"></select>
+    </div>
+    <button class="swap" onclick="swap()" title="단위 바꾸기">⇄</button>
+    <div class="col">
+      <label>변환 결과</label>
+      <input type="text" id="outVal" class="res" readonly>
+      <select id="u2" onchange="calc()"></select>
+    </div>
+  </div>
+</div>
+
+<script>
+// 표 기준 환산 계수 (각 카테고리 첫 번째 단위를 1로 기준)
+const data = {
+  "힘 (Force)": { kgf: 1, N: 9.80665, lbf: 2.20462, oz: 35.27396, "ton(short)": 0.0011023 },
+  "압력 (Pressure)": { Pa: 1, kPa: 0.001, MPa: 1e-6, bar: 1e-5, atm: 1/101325, "lbf/ft²": 1/47.88, "psi (lbf/in²)": 1/6895 },
+  "길이 (Length)": { m: 1, mm: 1000, cm: 100, ft: 1/0.3048, in: 1/0.0254, yd: 1/0.9144, mi: 1/1609.344, nmi: 1/1852 },
+  "면적 (Area)": { "m²": 1, "mm²": 1e6, "cm²": 1e4, "ft²": 1/0.092903, "in²": 1/0.00064516 },
+  "체적 (Volume)": { "m³": 1, L: 1000, "ft³": 1/0.028317, "in³": 1/1.6387e-5, "gal (U.S.)": 1/0.0037854 },
+  "질량 (Mass)": { kg: 1, g: 1000, ton: 0.001, lbm: 1/0.4536, slug: 1/14.594 },
+  "밀도 (Density)": { "kg/m³": 1, "g/cm³": 0.001, "lbm/ft³": 1/16.0185, "slug/ft³": 1/515.38 },
+  "속도 (Velocity)": { "m/s": 1, "km/h": 3.6, "ft/s": 1/0.3048, "mi/h (mph)": 1/0.44704, knot: 1/0.5144 },
+  "가속도 (Acceleration)": { "m/s²": 1, "ft/s²": 1/0.3048, G: 1/9.80665 },
+  "질량 유량 (Mass Flow)": { "kg/s": 1, "kg/h": 3600, "lbm/s": 1/0.4536, "slug/s": 1/14.594 },
+  "체적 유량 (Volume Flow)": { "m³/s": 1, "L/s": 1000, "L/min": 60000, "ft³/s": 1/0.028317, "gal/min (GPM)": 1/6.309e-5 },
+  "에너지 (Energy)": { J: 1, kJ: 0.001, cal: 1/4.1868, kcal: 1/4186.8, "ft·lbf": 1/1.35582, Btu: 1/1055.056 },
+  "동력 (Power)": { W: 1, kW: 0.001, "hp (마력)": 1/745.7, "(ft·lbf)/s": 1/1.3558 },
+  "비중량 (Specific Weight)": { "N/m³": 1, "kgf/m³": 1/9.80665, "lbf/ft³": 1/157.09 },
+  "점성 계수 (Viscosity)": { "kg/(m·s) [Pa·s]": 1, "poise (P)": 10, "cP": 1000, "slug/(ft·s)": 1/47.88 },
+  "동점성 계수 (Kinematic Visc.)": { "m²/s": 1, "stoke (St)": 10000, cSt: 1e6, "ft²/h": 1/0.000025806 },
+  "온도 (Temperature)": { "°C": 1, "°F": 1, K: 1, "°R": 1 },
+  "비열/기체상수 (Specific Heat)": { "J/(kg·K)": 1, "kJ/(kg·K)": 0.001, "Btu/(lb·°R)": 1/4186.8, "(ft·lbf)/(slug·°R)": 1/0.16723 },
+  "열전도 계수 (Thermal Cond.)": { "W/(m·K)": 1, "Btu/(h·ft·°R)": 1/1.7307 }
+};
+
+const catEl = document.getElementById("cat"), u1El = document.getElementById("u1"), u2El = document.getElementById("u2");
+const inEl = document.getElementById("inVal"), outEl = document.getElementById("outVal");
+
+Object.keys(data).forEach(k => catEl.add(new Option(k, k)));
+
+function changeCat() {
+  const units = Object.keys(data[catEl.value]);
+  u1El.innerHTML = u2El.innerHTML = "";
+  units.forEach(u => { u1El.add(new Option(u, u)); u2El.add(new Option(u, u)); });
+  if (units.length > 1) u2El.selectedIndex = 1;
+  calc();
+}
+
+function swap() {
+  [u1El.selectedIndex, u2El.selectedIndex] = [u2El.selectedIndex, u1El.selectedIndex];
+  calc();
+}
+
+function calc() {
+  const v = parseFloat(inEl.value), c = catEl.value, u1 = u1El.value, u2 = u2El.value;
+  if (isNaN(v)) { outEl.value = ""; return; }
+  let res;
+  if (c.startsWith("온도")) {
+    let tc = u1 === "°C" ? v : u1 === "°F" ? (v - 32) * 5/9 : u1 === "K" ? v - 273.15 : (v - 491.67) * 5/9;
+    res = u2 === "°C" ? tc : u2 === "°F" ? tc * 9/5 + 32 : u2 === "K" ? tc + 273.15 : (tc + 273.15) * 9/5;
+  } else {
+    res = (v / data[c][u1]) * data[c][u2];
+  }
+  outEl.value = Number(res.toPrecision(7));
+}
+
+changeCat();
+</script>
+</body>
+</html>
